@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Annotations Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #f4f6fb;
+            color: #263248;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #263b80;
+        }
+
+        .annotation-card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 18px;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .annotation-card img {
+            width: 150px;
+            height: 130px;
+            object-fit: contain;
+        }
+
+        .details {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 9px 15px;
+            background: #263b80;
+            color: white;
+            text-decoration: none;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        .delete {
+            background: #c0392b;
+        }
+
+        .empty {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Annotations Dashboard</h1>
+
+    <p>View and manage all your image annotations.</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <h3>Total Annotations: {{ annotations.count }}</h3>
+
+    {% for annotation in annotations %}
+
+        <div class="annotation-card">
+
+            <img src="{{ annotation.image.image.url }}"
+                 alt="Annotated Image">
+
+            <div class="details">
+
+                <h3>{{ annotation.image.dataset.name }}</h3>
+
+                <p>
+                    Image ID: {{ annotation.image.id }}
+                </p>
+
+                <p>
+                    Annotation ID: {{ annotation.id }}
+                </p>
+
+                <p>
+                    <strong>Label:</strong>
+                    {{ annotation.label }}
+                </p>
+
+                <a href="{% url 'edit_annotation' annotation.id %}"
+                   class="btn">
+                    Edit Annotation
+                </a>
+
+                <form method="POST"
+                      action="{% url 'delete_annotation' annotation.id %}"
+                      style="display:inline;">
+
+                    {% csrf_token %}
+
+                    <button type="submit"
+                            class="btn delete"
+                            onclick="return confirm('Delete this annotation?')">
+                        Delete Annotation
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    {% empty %}
+
+        <div class="empty">
+            <p>No annotations found yet.</p>
+        </div>
+
+    {% endfor %}
+
+    <br>
+
+    <a href="{% url 'dashboard' %}" class="btn">
+        Back to Dashboard
+    </a>
+
+    <a href="{% url 'dataset_list' %}" class="btn">
+        My Datasets
+    </a>
+
+</div>
+
+</body>
+</html>

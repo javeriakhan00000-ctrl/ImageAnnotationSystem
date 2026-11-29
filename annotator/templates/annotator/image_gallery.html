@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Gallery</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6fb;
+            padding: 30px;
+            color: #263248;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            margin-bottom: 25px;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .image-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: contain;
+        }
+
+        .btn {
+            display: inline-block;
+            background: #263b80;
+            color: white;
+            padding: 10px 15px;
+            text-decoration: none;
+            border: none;
+            border-radius: 5px;
+            margin-top: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .edit {
+            background: #16834a;
+        }
+
+        .delete {
+            background: #c0392b;
+        }
+
+        .annotation {
+            border-top: 1px solid #eee;
+            padding: 10px 0;
+        }
+
+        .messages {
+            background: #dff5e6;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .back {
+            margin-top: 25px;
+        }
+
+        .pagination {
+            margin-top: 25px;
+            text-align: center;
+        }
+
+        .pagination a {
+            margin: 5px;
+        }
+
+        .selection {
+            margin-bottom: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .checkbox {
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>{{ dataset.name }} - Image Gallery</h1>
+
+    <p>
+        Total Images: {{ images.paginator.count }}
+        |
+        Page {{ images.number }} of {{ images.paginator.num_pages }}
+    </p>
+
+    <a href="{% url 'bulk_annotate' dataset.id %}" class="btn">
+        Bulk Annotate Images
+    </a>
+
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="selection">
+
+        <form method="POST"
+              action="{% url 'bulk_delete_images' dataset.id %}"
+              id="bulk-delete-form"
+              onsubmit="return confirm('Are you sure you want to delete the selected images? This cannot be undone.');">
+
+            {% csrf_token %}
+
+            <button type="submit" class="btn delete">
+                Delete Selected Images
+            </button>
+
+        </form>
+
+        <p>Select the images you want to delete:</p>
+
+        <label>
+            <input type="checkbox" id="select-all">
+            Select All Images on This Page
+        </label>
+
+    </div>
+
+    <div class="gallery">
+
+        {% for image in images %}
+
+        <div class="image-card">
+
+            <div class="checkbox">
+                <input
+                    type="checkbox"
+                    name="image_ids"
+                    value="{{ image.id }}"
+                    class="image-checkbox"
+                    form="bulk-delete-form"
+                >
+                Select Image
+            </div>
+
+            <img src="{{ image.image.url }}" alt="Dataset Image">
+
+            <p><strong>Image ID:</strong> {{ image.id }}</p>
+
+            <a href="{% url 'add_annotation' image.id %}" class="btn">
+                Annotate Image
+            </a>
+
+            <form method="POST"
+                  action="{% url 'delete_image' image.id %}"
+                  onsubmit="return confirm('Are you sure you want to delete this image and its annotations?');">
+
+                {% csrf_token %}
+
+                <button type="submit" class="btn delete">
+                    Delete Image
+                </button>
+
+            </form>
+
+            <h3>Annotations:</h3>
+
+            {% for annotation in image.annotations.all %}
+
+                <div class="annotation">
+
+                    <p>{{ annotation.label }}</p>
+
+                    <a href="{% url 'edit_annotation' annotation.id %}"
+                       class="btn edit">
+                        Edit
+                    </a>
+
+                    <form method="POST"
+                          action="{% url 'delete_annotation' annotation.id %}"
+                          onsubmit="return confirm('Are you sure you want to delete this annotation?');">
+
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn delete">
+                            Delete Annotation
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% empty %}
+
+                <p>No annotation yet.</p>
+
+            {% endfor %}
+
+        </div>
+
+        {% empty %}
+
+            <p>No images uploaded yet.</p>
+
+        {% endfor %}
+
+    </div>
+
+    <div class="pagination">
+
+        {% if images.has_previous %}
+            <a class="btn" href="?page=1">First</a>
+            <a class="btn" href="?page={{ images.previous_page_number }}">Previous</a>
+        {% endif %}
+
+        {% if images.has_next %}
+            <a class="btn" href="?page={{ images.next_page_number }}">Next</a>
+            <a class="btn" href="?page={{ images.paginator.num_pages }}">Last</a>
+        {% endif %}
+
+    </div>
+
+    <div class="back">
+
+        <a href="{% url 'dataset_list' %}" class="btn">
+            Back to My Datasets
+        </a>
+
+    </div>
+
+</div>
+
+<script>
+    const selectAll = document.getElementById('select-all');
+    const checkboxes = document.querySelectorAll('.image-checkbox');
+
+    selectAll.addEventListener('change', function () {
+        checkboxes.forEach(function (checkbox) {
+            checkbox.checked = selectAll.checked;
+        });
+    });
+
+    checkboxes.forEach(function (checkbox) {
+        checkbox.addEventListener('change', function () {
+            selectAll.checked = Array.from(checkboxes).every(
+                item => item.checked
+            );
+        });
+    });
+</script>
+
+</body>
+</html>

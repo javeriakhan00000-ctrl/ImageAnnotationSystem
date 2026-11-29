@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Datasets</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6fb;
+            margin: 0;
+            padding: 35px;
+            color: #263248;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .btn {
+            display: inline-block;
+            background: #263b80;
+            color: white;
+            padding: 11px 17px;
+            text-decoration: none;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px 3px;
+        }
+
+        .dataset {
+            background: white;
+            padding: 20px;
+            margin-top: 15px;
+            border-radius: 10px;
+        }
+
+        .delete {
+            background: #c0392b;
+        }
+
+        .csv {
+            background: #16834a;
+        }
+
+        .json {
+            background: #b36b16;
+        }
+
+        form {
+            display: inline-block;
+        }
+
+        .messages {
+            background: #dff5e6;
+            padding: 10px;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>My Datasets</h1>
+
+        <a href="{% url 'create_dataset' %}" class="btn">
+            + Create Dataset
+        </a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="messages">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    {% for dataset in datasets %}
+
+        <div class="dataset">
+
+            <h3>{{ dataset.name }}</h3>
+
+            <p>Created: {{ dataset.created_at }}</p>
+
+            <p>Total Images: {{ dataset.images.count }}</p>
+
+            <a href="{% url 'upload_images' dataset.id %}" class="btn">
+                Upload Images
+            </a>
+
+            <a href="{% url 'image_gallery' dataset.id %}" class="btn">
+                View Gallery
+            </a>
+
+            <a href="{% url 'export_csv' dataset.id %}" class="btn csv">
+                Download CSV
+            </a>
+
+            <a href="{% url 'export_json' dataset.id %}" class="btn json">
+                Download JSON
+            </a>
+
+            <form method="POST"
+                  action="{% url 'delete_dataset' dataset.id %}"
+                  onsubmit="return confirm('Delete this dataset?');">
+
+                {% csrf_token %}
+
+                <button class="btn delete" type="submit">
+                    Delete Dataset
+                </button>
+
+            </form>
+
+        </div>
+
+    {% empty %}
+
+        <p>No datasets found. Create your first dataset!</p>
+
+    {% endfor %}
+
+    <br>
+
+    <a href="{% url 'dashboard' %}">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>
+

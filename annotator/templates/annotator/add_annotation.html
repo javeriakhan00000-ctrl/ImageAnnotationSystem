@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Annotation</title>
+</head>
+<body>
+
+<h2>Annotate Image</h2>
+
+<img src="{{ image.image.url }}" width="400">
+
+<form method="POST">
+    {% csrf_token %}
+
+    <label>Enter Image Label:</label>
+
+    <input type="text" name="label" required>
+
+    <button type="submit">Save Annotation</button>
+</form>
+
+<a href="{% url 'image_gallery' image.dataset.id %}">
+    Back to Gallery
+</a>
+
+</body>
+</html>
