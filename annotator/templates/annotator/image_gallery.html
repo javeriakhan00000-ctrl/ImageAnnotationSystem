@@ -117,6 +117,21 @@
         Bulk Annotate Images
     </a>
 
+<form method="POST"
+      action="{% url 'ai_auto_annotate' dataset.id %}"
+      onsubmit="return confirm('Start AI scanning for this dataset?');">
+
+    {% csrf_token %}
+
+    <button type="submit" class="btn" style="background: #7b3fa1;">
+        AI Auto Annotate
+    </button>
+    <a href="{% url 'ai_suggestions' dataset.id %}" class="btn">
+    Review AI Suggestions
+</a>
+
+</form>
+
     {% if messages %}
         <div class="messages">
             {% for message in messages %}
@@ -274,3 +289,5 @@
 
 </body>
 </html>
+
+

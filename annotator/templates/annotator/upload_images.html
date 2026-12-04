@@ -1,46 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Upload Dataset Images</title>
-</head>
-<body>
 
-    <h1>Upload Images to {{ dataset.name }}</h1>
+<h1>Upload Images to {{ dataset.name }}</h1>
 
-    <form method="POST" enctype="multipart/form-data">
-        {% csrf_token %}
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
 
-        <h3>Option 1: Upload Individual Images</h3>
+    <h3>Option 1: Select Individual Images</h3>
+    <input
+        type="file"
+        name="images"
+        accept=".jpg,.jpeg,.png,.bmp,.webp"
+        multiple
+    >
 
-        <label>Select Images:</label>
-        <input
-            type="file"
-            name="images"
-            accept="image/*"
-            multiple
-        >
+    <h3>Option 2: Select Complete Folder</h3>
+    <input
+        type="file"
+        name="images"
+        accept=".jpg,.jpeg,.png,.bmp,.webp"
+        webkitdirectory
+        directory
+        multiple
+    >
 
-        <hr>
+    <br><br>
+    <button type="submit">Upload Images</button>
+</form>
 
-        <h3>Option 2: Upload Complete Dataset (ZIP)</h3>
-
-        <label>Select ZIP Dataset:</label>
-        <input
-            type="file"
-            name="zip_file"
-            accept=".zip,application/zip"
-        >
-
-        <br><br>
-
-        <button type="submit">Upload Dataset</button>
-    </form>
-
-    <br>
-
-    <a href="{% url 'dataset_list' %}">Back to My Datasets</a>
-
-</body>
-</html>
+<br>
+<a href="{% url 'dataset_list' %}">Back to My Datasets</a>

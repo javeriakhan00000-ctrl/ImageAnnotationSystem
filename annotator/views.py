@@ -1,11 +1,8 @@
 
 import csv
 import json
-import zipfile
-import uuid
 from django.db import transaction
 from pathlib import PurePosixPath
-from io import BytesIO
 
 from PIL import Image as PILImage
 
@@ -18,11 +15,10 @@ from django.core.files.base import ContentFile
 from .models import Dataset, Image, Annotation
 from django.core.paginator import Paginator
 from django.urls import reverse
+from django.utils import timezone
+from .ai_detector import detect_objects
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 MAX_IMAGE_SIZE = 50 * 1024 * 1024
-MAX_ZIP_SIZE = 1024 * 1024 * 1024
-MAX_TOTAL_SIZE = 2 * 1024 * 1024 * 1024
-MAX_IMAGES = 20000
 
 def dashboard(request):
     return render(request, 'annotator/dashboard.html')
@@ -70,6 +66,7 @@ def delete_dataset(request, dataset_id):
     return redirect('dataset_list')
 
 
+
 @login_required
 def upload_images(request, dataset_id):
     dataset = Dataset.objects.filter(
@@ -81,121 +78,50 @@ def upload_images(request, dataset_id):
         return redirect('dataset_list')
 
     if request.method == 'POST':
-
         uploaded_images = request.FILES.getlist('images')
-        zip_file = request.FILES.get('zip_file')
-
         total_uploaded = 0
 
-        # Individual image upload
-        for uploaded_image in uploaded_images:
+        if not uploaded_images:
+            messages.warning(request, 'Please select images.')
 
-            if uploaded_image.size > MAX_IMAGE_SIZE:
-                continue
+        else:
+            for uploaded_image in uploaded_images:
+                if uploaded_image.size > MAX_IMAGE_SIZE:
+                    continue
 
-            extension = PurePosixPath(
-                uploaded_image.name
-            ).suffix.lower()
+                extension = PurePosixPath(
+                    uploaded_image.name
+                ).suffix.lower()
 
-            if extension not in ALLOWED_EXTENSIONS:
-                continue
+                if extension not in ALLOWED_EXTENSIONS:
+                    continue
 
-            try:
-                with PILImage.open(uploaded_image) as img:
-                    img.verify()
-
-                uploaded_image.seek(0)
-
-                Image.objects.create(
-                    dataset=dataset,
-                    image=uploaded_image
-                )
-
-                total_uploaded += 1
-
-            except Exception:
-                continue
-
-        # ZIP dataset upload
-        if zip_file:
-
-            if zip_file.size > MAX_ZIP_SIZE:
-                messages.error(request, 'ZIP file exceeds 1 GB limit.')
-
-            else:
                 try:
-                    with zipfile.ZipFile(zip_file, 'r') as archive:
+                    with PILImage.open(uploaded_image) as img:
+                        img.verify()
 
-                        image_files = [
-                            item for item in archive.infolist()
-                            if not item.is_dir()
-                            and PurePosixPath(item.filename).suffix.lower()
-                            in ALLOWED_EXTENSIONS
-                        ]
+                    uploaded_image.seek(0)
 
-                        total_size = sum(
-                            item.file_size for item in image_files
-                        )
+                    Image.objects.create(
+                        dataset=dataset,
+                        image=uploaded_image
+                    )
 
-                        if len(image_files) > MAX_IMAGES:
-                            messages.error(
-                                request,
-                                'ZIP contains too many images. Maximum is 20000.'
-                            )
+                    total_uploaded += 1
 
-                        elif total_size > MAX_TOTAL_SIZE:
-                            messages.error(
-                                request,
-                                'Extracted images exceed 2 GB.'
-                            )
+                except Exception:
+                    continue
 
-                        else:
-                            for item in image_files:
-
-                                if item.file_size > MAX_IMAGE_SIZE:
-                                    continue
-
-                                try:
-                                    file_data = archive.read(item)
-
-                                    with PILImage.open(
-                                        BytesIO(file_data)
-                                    ) as img:
-                                        img.verify()
-
-                                    extension = PurePosixPath(
-                                        item.filename
-                                    ).suffix.lower()
-
-                                    safe_name = (
-                                        f'{uuid.uuid4().hex}{extension}'
-                                    )
-
-                                    Image.objects.create(
-                                        dataset=dataset,
-                                        image=ContentFile(
-                                            file_data,
-                                            name=safe_name
-                                        )
-                                    )
-
-                                    total_uploaded += 1
-
-                                except Exception:
-                                    continue
-
-                except zipfile.BadZipFile:
-                    messages.error(request, 'Invalid ZIP file.')
-
-        if total_uploaded:
-            messages.success(
-                request,
-                f'{total_uploaded} images uploaded successfully!'
-            )
-        elif not zip_file and not uploaded_images:
-            messages.warning(request, 'Please select images or a ZIP file.')
-        elif not total_uploaded:
-            messages.warning(request, 'No valid images were uploaded.')
+            if total_uploaded:
+                messages.success(
+                    request,
+                    f'{total_uploaded} images uploaded successfully!'
+                )
+            else:
+                messages.warning(
+                    request,
+                    'No valid images were uploaded.'
+                )
 
         return redirect('image_gallery', dataset.id)
 
@@ -251,7 +177,6 @@ def add_annotation(request, image_id):
     return render(request, 'annotator/add_annotation.html', {
         'image': image
     })
-
 
 @login_required
 def edit_annotation(request, annotation_id):
@@ -610,3 +535,135 @@ def bulk_delete_images(request, dataset_id):
     )
 
     return redirect('image_gallery', dataset_id=dataset_id)
+
+@login_required
+def ai_auto_annotate(request, dataset_id):
+
+    if request.method != 'POST':
+        return redirect('dataset_list')
+
+    dataset = Dataset.objects.filter(
+        id=dataset_id,
+        user=request.user
+    ).first()
+
+    if not dataset:
+        return redirect('dataset_list')
+
+    images = dataset.images.filter(
+        ai_scan_status='pending'
+    ).order_by('id')[:20]
+
+    if not images:
+        messages.success(
+            request,
+            'No pending images left to scan!'
+        )
+        return redirect('image_gallery', dataset_id=dataset.id)
+
+    processed = 0
+    failed = 0
+
+    for image in images:
+        try:
+            results = detect_objects(image.image.path)
+
+            with PILImage.open(image.image.path) as img:
+                image_width, image_height = img.size
+
+            annotations = []
+
+            for item in results:
+                annotations.append(
+                    Annotation(
+                        image=image,
+                        label=item['label'],
+                        created_by=request.user,
+                        x=item['x'] / image_width,
+                        y=item['y'] / image_height,
+                        width=item['width'] / image_width,
+                        height=item['height'] / image_height,
+                        is_ai_generated=True,
+                        is_approved=False,
+                        is_current=False
+                    )
+                )
+
+            with transaction.atomic():
+                Annotation.objects.bulk_create(annotations)
+
+                image.ai_scan_status = 'scanned'
+                image.ai_scanned_at = timezone.now()
+                image.save(
+                    update_fields=[
+                        'ai_scan_status',
+                        'ai_scanned_at'
+                    ]
+                )
+
+            processed += 1
+
+        except Exception:
+            image.ai_scan_status = 'failed'
+            image.save(update_fields=['ai_scan_status'])
+            failed += 1
+
+    messages.info(
+        request,
+        f'Batch complete: {processed} images scanned, '
+        f'{failed} failed. Click AI Auto Annotate again '
+        f'to process the next batch.'
+    )
+
+    return redirect('image_gallery', dataset_id=dataset.id)
+
+
+@login_required
+def ai_suggestions(request, dataset_id):
+
+    dataset = Dataset.objects.filter(
+        id=dataset_id,
+        user=request.user
+    ).first()
+
+    if not dataset:
+        return redirect('dataset_list')
+
+    if request.method == 'POST':
+        annotation_id = request.POST.get('annotation_id')
+        action = request.POST.get('action')
+
+        annotation = Annotation.objects.filter(
+            id=annotation_id,
+            image__dataset=dataset,
+            is_ai_generated=True,
+            is_approved=False
+        ).first()
+
+        if annotation:
+            if action == 'approve':
+                annotation.is_approved = True
+                annotation.is_current = True
+                annotation.save()
+                messages.success(request, 'AI suggestion approved!')
+
+            elif action == 'reject':
+                annotation.delete()
+                messages.info(request, 'AI suggestion rejected.')
+
+        return redirect('ai_suggestions', dataset_id=dataset.id)
+
+    suggestions = Annotation.objects.filter(
+        image__dataset=dataset,
+        is_ai_generated=True,
+        is_approved=False
+    ).select_related('image').order_by('id')
+
+    return render(
+        request,
+        'annotator/ai_suggestions.html',
+        {
+            'dataset': dataset,
+            'suggestions': suggestions
+        }
+    )

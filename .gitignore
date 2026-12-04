@@ -6,3 +6,7 @@ db.sqlite3
 .env
 media/
 staticfiles/
+local_data.json
+db_backup.sqlite3
+project_data.json
+yolo11n.pt

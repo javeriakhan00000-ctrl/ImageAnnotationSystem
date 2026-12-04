@@ -71,10 +71,27 @@ path(
     views.delete_image,
     name='delete_image'
 ),
-
-path(
-    'datasets/<int:dataset_id>/bulk-delete/',
-    views.bulk_delete_images,
-    name='bulk_delete_images'
-),
+    path(
+        'datasets/<int:dataset_id>/ai-auto-annotate/',
+        views.ai_auto_annotate,
+        name='ai_auto_annotate'
+    ),
+    path(
+        'datasets/<int:dataset_id>/ai-auto-annotate/',
+        views.ai_auto_annotate,
+        name='ai_auto_annotate'
+    ),
+        path(
+        'datasets/<int:dataset_id>/bulk-delete/',
+        views.bulk_delete_images,
+        name='bulk_delete_images'
+    ),
+        path(
+        'datasets/<int:dataset_id>/ai-suggestions/',
+        views.ai_suggestions,
+        name='ai_suggestions'
+    ),
 ]
+
+
+
